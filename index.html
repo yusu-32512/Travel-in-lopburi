@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>ตารางการสำรวจ</title>
+  <title>ตารางการสำรวจสถานที่จังหวัดลพบุรี</title>
+
   <style>
     :root {
       --bg: #f4f6f9;
@@ -24,7 +25,8 @@
     }
 
     body {
-      font-family: -apple-system, BlinkMacSystemFont, "Sarabun", "Segoe UI", Roboto, sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont,
+        "Sarabun", "Segoe UI", Roboto, sans-serif;
       background-color: var(--bg);
       color: var(--text);
       padding: 16px;
@@ -70,11 +72,15 @@
       font-weight: 500;
     }
 
-    button:active {
-      opacity: 0.85;
+    button:hover {
+      opacity: 0.9;
     }
 
-    /* แผงแสดง Error บนหน้าจอ */
+    button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
     #error-panel {
       display: none;
       background-color: var(--error-bg);
@@ -101,7 +107,6 @@
       border-radius: 6px;
     }
 
-    /* กล่องตารางรองรับหน้าจอ iPad ไม่ให้ล้น */
     .table-card {
       background: var(--card);
       border-radius: 12px;
@@ -123,7 +128,6 @@
       text-align: left;
       border-bottom: 1px solid var(--border);
       vertical-align: top;
-      word-wrap: break-word;
       overflow-wrap: break-word;
     }
 
@@ -144,11 +148,22 @@
       background-color: #f8fafc;
     }
 
-    /* จัดสัดส่วนคอลัมน์ให้พอดีกับหน้าจอ iPad ทั้งแนวตั้ง (768px) และแนวนอน (1024px) */
-    th:nth-child(1), td:nth-child(1) { width: 30%; font-weight: 500; }
-    th:nth-child(2), td:nth-child(2) { width: 22%; }
-    th:nth-child(3), td:nth-child(3) { width: 22%; }
-    th:nth-child(4), td:nth-child(4) { width: 26%; }
+    th:nth-child(1), td:nth-child(1) {
+      width: 30%;
+      font-weight: 500;
+    }
+
+    th:nth-child(2), td:nth-child(2) {
+      width: 22%;
+    }
+
+    th:nth-child(3), td:nth-child(3) {
+      width: 22%;
+    }
+
+    th:nth-child(4), td:nth-child(4) {
+      width: 26%;
+    }
 
     .badge {
       display: inline-block;
@@ -170,22 +185,33 @@
         padding: 10px 8px;
         font-size: 0.875rem;
       }
+
+      h1 {
+        font-size: 1.25rem;
+      }
     }
   </style>
 </head>
+
 <body>
   <div class="container">
+
     <header>
       <div>
         <h1>รายการข้อมูลการสำรวจ</h1>
       </div>
-      <div style="display: flex; align-items: center; gap: 10px;">
-        <span id="row-count" class="status-badge">กำลังโหลด...</span>
-        <button type="button" onclick="loadData()">รีเฟรช</button>
+
+      <div style="display:flex; align-items:center; gap:10px;">
+        <span id="row-count" class="status-badge">
+          กำลังโหลด...
+        </span>
+
+        <button type="button" id="refresh-button">
+          รีเฟรช
+        </button>
       </div>
     </header>
 
-    <!-- แผงแสดง Error บนหน้าจอ -->
     <div id="error-panel" role="alert">
       <h2>เกิดข้อผิดพลาดในการดึงข้อมูล</h2>
       <div id="error-message"></div>
@@ -202,33 +228,68 @@
             <th>เวลาทำการ (opening_hours)</th>
           </tr>
         </thead>
+
         <tbody id="table-body">
           <tr>
-            <td colspan="4" class="empty-state">กำลังเชื่อมต่อฐานข้อมูล...</td>
+            <td colspan="4" class="empty-state">
+              กำลังเชื่อมต่อฐานข้อมูล...
+            </td>
           </tr>
         </tbody>
       </table>
     </div>
+
   </div>
 
   <script>
-    const SUPABASE_REST_URL = "https://nryrqxstuhcxdnixyeax.supabase.co/rest/v1/";
-    const SUPABASE_KEY = "sb_publishable_iGqFVoIrE4Gew8gz7wCEUg_WsCVv3wb";
+    // =====================================
+    // SUPABASE CONFIGURATION
+    // =====================================
 
-    // ชื่อตารางที่ลองเรียกตามลำดับ (รองรับทั้งชื่อภาษาไทยตามโจทย์และชื่อภาษาอังกฤษมาตรฐาน)
-    const TABLE_CANDIDATES = ["การสำรวจ", "surveys", "survey"];
+    const SUPABASE_REST_URL =
+      "https://nryrqxstuhcxdnixyeax.supabase.co/rest/v1/";
 
-    const tableBody = document.getElementById("table-body");
-    const rowCount = document.getElementById("row-count");
-    const errorPanel = document.getElementById("error-panel");
-    const errorMessage = document.getElementById("error-message");
-    const errorDetail = document.getElementById("error-detail");
+    const SUPABASE_KEY =
+      "sb_publishable_iGqFVoIrE4Gew8gz7wCEUg_WsCVv3wb";
+
+    // ชื่อตารางจริงใน Supabase
+    const TABLE_NAME = "lopburi_places";
+
+    // =====================================
+    // DOM ELEMENTS
+    // =====================================
+
+    const tableBody =
+      document.getElementById("table-body");
+
+    const rowCount =
+      document.getElementById("row-count");
+
+    const errorPanel =
+      document.getElementById("error-panel");
+
+    const errorMessage =
+      document.getElementById("error-message");
+
+    const errorDetail =
+      document.getElementById("error-detail");
+
+    const refreshButton =
+      document.getElementById("refresh-button");
+
+    // =====================================
+    // ERROR HANDLING
+    // =====================================
 
     function showError(message, detail = "") {
       errorPanel.style.display = "block";
+
       errorMessage.textContent = message;
       errorDetail.textContent = detail;
-      errorDetail.style.display = detail ? "block" : "none";
+
+      errorDetail.style.display =
+        detail ? "block" : "none";
+
       rowCount.textContent = "โหลดไม่สำเร็จ";
     }
 
@@ -238,8 +299,19 @@
       errorDetail.textContent = "";
     }
 
+    // =====================================
+    // HTML SECURITY
+    // =====================================
+
     function escapeHTML(value) {
-      if (value === null || value === undefined || value === "") return "-";
+      if (
+        value === null ||
+        value === undefined ||
+        value === ""
+      ) {
+        return "-";
+      }
+
       return String(value)
         .replace(/&/g, "&amp;")
         .replace(/</g, "&lt;")
@@ -248,12 +320,19 @@
         .replace(/'/g, "&#039;");
     }
 
-    async function fetchTable(tableName) {
-      const encodedTable = encodeURIComponent(tableName);
-      const url = `${SUPABASE_REST_URL}${encodedTable}?select=name,category,district,opening_hours`;
+    // =====================================
+    // FETCH DATA FROM SUPABASE
+    // =====================================
+
+    async function fetchTable() {
+
+      const url =
+        `${SUPABASE_REST_URL}${TABLE_NAME}` +
+        `?select=name,category,district,opening_hours}`;
 
       const response = await fetch(url, {
         method: "GET",
+
         headers: {
           "apikey": SUPABASE_KEY,
           "Authorization": `Bearer ${SUPABASE_KEY}`,
@@ -262,68 +341,130 @@
       });
 
       if (!response.ok) {
+
         const errorText = await response.text();
-        const err = new Error(`HTTP ${response.status} (${response.statusText})`);
-        err.status = response.status;
-        err.body = errorText;
-        err.tableName = tableName;
-        throw err;
+
+        const error = new Error(
+          `HTTP ${response.status} (${response.statusText})`
+        );
+
+        error.status = response.status;
+        error.body = errorText;
+
+        throw error;
       }
 
       return await response.json();
     }
 
+    // =====================================
+    // LOAD DATA
+    // =====================================
+
     async function loadData() {
+
       hideError();
+
       rowCount.textContent = "กำลังโหลด...";
-      tableBody.innerHTML = `<tr><td colspan="4" class="empty-state">กำลังดึงข้อมูล...</td></tr>`;
 
-      let lastError = null;
+      refreshButton.disabled = true;
+      refreshButton.textContent = "กำลังโหลด...";
 
-      for (const tableName of TABLE_CANDIDATES) {
-        try {
-          const rows = await fetchTable(tableName);
-          renderTable(rows);
-          return;
-        } catch (err) {
-          lastError = err;
-          // ถ้าไม่ใช่ error 404 (ไม่พบตาราง) ให้หยุดลองชื่อถัดไปแล้วแสดง error ทันที
-          if (err.status && err.status !== 404) {
-            break;
-          }
-        }
-      }
+      tableBody.innerHTML = `
+        <tr>
+          <td colspan="4" class="empty-state">
+            กำลังดึงข้อมูล...
+          </td>
+        </tr>
+      `;
 
-      tableBody.innerHTML = `<tr><td colspan="4" class="empty-state">ไม่สามารถแสดงข้อมูลได้</td></tr>`;
-      if (lastError) {
+      try {
+
+        const rows = await fetchTable();
+
+        renderTable(rows);
+
+      } catch (error) {
+
+        tableBody.innerHTML = `
+          <tr>
+            <td colspan="4" class="empty-state">
+              ไม่สามารถแสดงข้อมูลได้
+            </td>
+          </tr>
+        `;
+
         showError(
-          `ไม่สามารถดึงข้อมูลจากตาราง "${lastError.tableName}" ได้ (${lastError.message})`,
-          lastError.body || "ตรวจสอบชื่อตาราง, URL โปรเจกต์, API Key หรือสิทธิ์ RLS Policy ใน Supabase"
+          `ไม่สามารถดึงข้อมูลจากตาราง "${TABLE_NAME}" ได้ (${error.message})`,
+          error.body ||
+          "กรุณาตรวจสอบ URL, API Key และสิทธิ์การเข้าถึงตารางใน Supabase"
         );
-      } else {
-        showError("เกิดข้อผิดพลาดที่ไม่ทราบสาเหตุในการเชื่อมต่อ");
+
+        console.error("Supabase Error:", error);
+
+      } finally {
+
+        refreshButton.disabled = false;
+        refreshButton.textContent = "รีเฟรช";
+
       }
     }
 
+    // =====================================
+    // RENDER TABLE
+    // =====================================
+
     function renderTable(rows) {
+
       if (!Array.isArray(rows) || rows.length === 0) {
+
         rowCount.textContent = "0 รายการ";
-        tableBody.innerHTML = `<tr><td colspan="4" class="empty-state">ไม่พบข้อมูลในตาราง</td></tr>`;
+
+        tableBody.innerHTML = `
+          <tr>
+            <td colspan="4" class="empty-state">
+              ไม่พบข้อมูลในตาราง
+            </td>
+          </tr>
+        `;
+
         return;
       }
 
-      rowCount.textContent = `ทั้งหมด ${rows.length} รายการ`;
+      rowCount.textContent =
+        `ทั้งหมด ${rows.length} รายการ`;
+
       tableBody.innerHTML = rows.map(row => `
         <tr>
           <td>${escapeHTML(row.name)}</td>
-          <td><span class="badge">${escapeHTML(row.category)}</span></td>
+
+          <td>
+            <span class="badge">
+              ${escapeHTML(row.category)}
+            </span>
+          </td>
+
           <td>${escapeHTML(row.district)}</td>
+
           <td>${escapeHTML(row.opening_hours)}</td>
         </tr>
       `).join("");
     }
 
-    window.addEventListener("DOMContentLoaded", loadData);
+    // =====================================
+    // EVENT LISTENERS
+    // =====================================
+
+    refreshButton.addEventListener(
+      "click",
+      loadData
+    );
+
+    window.addEventListener(
+      "DOMContentLoaded",
+      loadData
+    );
+
   </script>
 </body>
 </html>
