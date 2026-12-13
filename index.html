@@ -71,6 +71,75 @@ button:disabled {
   opacity: 0.6;
   cursor: not-allowed;
 }
+/* สไตล์ส่วนฟอร์มเพิ่มข้อมูล */
+.form-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 16px;
+  margin-bottom: 16px;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+}
+.form-card h2 {
+  font-size: 1.05rem;
+  margin-bottom: 12px;
+  color: var(--text);
+}
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.form-group label {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+.form-group input {
+  width: 100%;
+  padding: 9px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 0.9rem;
+  font-family: inherit;
+  color: var(--text);
+  background: #fff;
+}
+.form-group input:focus {
+  outline: none;
+  border-color: var(--primary);
+}
+.form-group input.input-invalid {
+  border-color: var(--error-border);
+  background: var(--error-bg);
+}
+.field-error {
+  display: none;
+  font-size: 0.8rem;
+  color: var(--error-text);
+  margin-top: 2px;
+}
+.form-actions {
+  margin-top: 12px;
+  display: flex;
+  justify-content: flex-end;
+}
+@media (max-width: 900px) {
+  .form-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+@media (max-width: 600px) {
+  .form-grid {
+    grid-template-columns: 1fr;
+  }
+}
 #error-panel {
   display: none;
   background: var(--error-bg);
@@ -169,6 +238,36 @@ tr:hover td {
       </button>
     </div>
   </header>
+
+  <!-- ฟอร์มเพิ่มข้อมูลการสำรวจจังหวัดลพบุรี -->
+  <section class="form-card" aria-label="เพิ่มข้อมูลสถานที่ใหม่">
+    <h2>เพิ่มข้อมูลสถานที่สำรวจ (จังหวัดลพบุรี)</h2>
+    <form id="place-form" novalidate>
+      <div class="form-grid">
+        <div class="form-group">
+          <label for="input-name">ชื่อสถานที่</label>
+          <input type="text" id="input-name" placeholder="เช่น พระปรางค์สามยอด" required>
+        </div>
+        <div class="form-group">
+          <label for="input-category">หมวดหมู่</label>
+          <input type="text" id="input-category" placeholder="เช่น โบราณสถาน / คาเฟ่">
+        </div>
+        <div class="form-group">
+          <label for="input-district">ที่ตั้ง (เขต/อำเภอ)</label>
+          <input type="text" id="input-district" placeholder="เช่น อำเภอเมืองลพบุรี">
+        </div>
+        <div class="form-group">
+          <label for="input-opening-hours">เวลาเปิด-ปิด *</label>
+          <input type="text" id="input-opening-hours" placeholder="เช่น 08:30-16:30" required>
+          <div id="opening-hours-error" class="field-error" role="alert"></div>
+        </div>
+      </div>
+      <div class="form-actions">
+        <button id="submit-button" type="submit">บันทึกข้อมูล</button>
+      </div>
+    </form>
+  </section>
+
   <div id="error-panel" role="alert">
     <h2>เกิดข้อผิดพลาดในการดึงข้อมูล</h2>
     <div id="error-message"></div>
@@ -215,6 +314,15 @@ const errorPanel = document.getElementById("error-panel");
 const errorMessage = document.getElementById("error-message");
 const errorDetail = document.getElementById("error-detail");
 const refreshButton = document.getElementById("refresh-button");
+
+// Elements สำหรับฟอร์ม
+const placeForm = document.getElementById("place-form");
+const inputName = document.getElementById("input-name");
+const inputCategory = document.getElementById("input-category");
+const inputDistrict = document.getElementById("input-district");
+const inputOpeningHours = document.getElementById("input-opening-hours");
+const openingHoursError = document.getElementById("opening-hours-error");
+const submitButton = document.getElementById("submit-button");
 // =====================================
 // ERROR HANDLING
 // =====================================
@@ -245,19 +353,39 @@ function escapeHTML(value) {
     .replace(/'/g, "&#039;");
 }
 // =====================================
-// FETCH DATA
+// FORM VALIDATION & INSERT DATA
 // =====================================
-async function fetchData() {
-  const url =
-    `${SUPABASE_REST_URL}${TABLE_NAME}` +
-    "?select=id,name,category,district,opening_hours&order=id.asc";
+function validateOpeningHours() {
+  const val = inputOpeningHours.value;
+  if (val.length === 0) {
+    openingHoursError.textContent = "กรุณากรอกเวลาเปิด-ปิด ห้ามเว้นว่าง";
+    openingHoursError.style.display = "block";
+    inputOpeningHours.classList.add("input-invalid");
+    return false;
+  }
+  if (/\s/.test(val)) {
+    openingHoursError.textContent = "ห้ามมีช่องว่างในเวลาเปิด-ปิดเด็ดขาด (เช่น ใช้ 08:30-16:30)";
+    openingHoursError.style.display = "block";
+    inputOpeningHours.classList.add("input-invalid");
+    return false;
+  }
+  openingHoursError.textContent = "";
+  openingHoursError.style.display = "none";
+  inputOpeningHours.classList.remove("input-invalid");
+  return true;
+}
+
+async function insertData(payload) {
+  const url = `${SUPABASE_REST_URL}${TABLE_NAME}`;
   const response = await fetch(url, {
-    method: "GET",
+    method: "POST",
     headers: {
       "apikey": SUPABASE_KEY,
       "Authorization": `Bearer ${SUPABASE_KEY}`,
-      "Accept": "application/json"
-    }
+      "Content-Type": "application/json",
+      "Prefer": "return=minimal"
+    },
+    body: JSON.stringify(payload)
   });
   const responseText = await response.text();
   if (!response.ok) {
@@ -268,89 +396,6 @@ async function fetchData() {
     error.body = responseText;
     throw error;
   }
-  return JSON.parse(responseText);
 }
-// =====================================
-// LOAD DATA
-// =====================================
-async function loadData() {
-  hideError();
-  rowCount.textContent = "กำลังโหลด...";
-  refreshButton.disabled = true;
-  refreshButton.textContent = "กำลังโหลด...";
-  tableBody.innerHTML = `
-    <tr>
-      <td colspan="4" class="empty-state">
-        กำลังดึงข้อมูล...
-      </td>
-    </tr>
-  `;
-  try {
-    const rows = await fetchData();
-    renderTable(rows);
-  } catch (error) {
-    console.error("Supabase Error:", error);
-    tableBody.innerHTML = `
-      <tr>
-        <td colspan="4" class="empty-state">
-          ไม่สามารถแสดงข้อมูลได้
-        </td>
-      </tr>
-    `;
-    let suggestion = "";
-    if (error.status === 401 || error.status === 403) {
-      suggestion =
-        "ตรวจสอบ API Key, GRANT SELECT และ RLS Policy";
-    } else if (error.status === 404) {
-      suggestion =
-        "ไม่พบตาราง lopburi_places กรุณาตรวจสอบชื่อ table";
-    } else {
-      suggestion =
-        "ตรวจสอบ URL และการเชื่อมต่ออินเทอร์เน็ต";
-    }
-    showError(
-      `ไม่สามารถดึงข้อมูลจากตาราง "${TABLE_NAME}" ได้`,
-      `${error.message}\n${error.body || ""}\n\nคำแนะนำ: ${suggestion}`
-    );
-  } finally {
-    refreshButton.disabled = false;
-    refreshButton.textContent = "รีเฟรช";
-  }
-}
-// =====================================
-// RENDER TABLE
-// =====================================
-function renderTable(rows) {
-  if (!Array.isArray(rows) || rows.length === 0) {
-    rowCount.textContent = "0 รายการ";
-    tableBody.innerHTML = `
-      <tr>
-        <td colspan="4" class="empty-state">
-          ไม่พบข้อมูลในตาราง
-        </td>
-      </tr>
-    `;
-    return;
-  }
-  rowCount.textContent = `ทั้งหมด ${rows.length} รายการ`;
-  tableBody.innerHTML = rows.map(row => `
-    <tr>
-      <td>${escapeHTML(row.name)}</td>
-      <td>
-        <span class="badge">
-          ${escapeHTML(row.category)}
-        </span>
-      </td>
-      <td>${escapeHTML(row.district)}</td>
-      <td>${escapeHTML(row.opening_hours)}</td>
-    </tr>
-  `).join("");
-}
-// =====================================
-// EVENTS
-// =====================================
-refreshButton.addEventListener("click", loadData);
-document.addEventListener("DOMContentLoaded", loadData);
-</script>
-</body>
-</html>
+
+async function handleFormS
