@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>ตารางการสำรวจสถานที่</title>
+<title>รายการข้อมูลการสำรวจสถานที่</title>
 <style>
 :root {
   --bg: #f4f6f9;
@@ -43,6 +43,7 @@ header {
 }
 h1 {
   font-size: 1.5rem;
+  font-weight: 700;
 }
 .header-actions {
   display: flex;
@@ -52,7 +53,7 @@ h1 {
 .status-badge {
   font-size: 0.875rem;
   color: var(--muted);
-  background: var(--card);
+  background: white;
   padding: 6px 12px;
   border-radius: 999px;
   border: 1px solid var(--border);
@@ -199,9 +200,11 @@ tr:hover td {
 // =====================================
 const SUPABASE_URL =
   "https://nryrqxstuhcxdnixyeax.supabase.co";
+const SUPABASE_REST_URL =
+  `${SUPABASE_URL}/rest/v1/`;
 const SUPABASE_KEY =
   "sb_publishable_iGqFVoIrE4Gew8gz7wCEUg_WsCVv3wb";
-// ใช้ชื่อตารางเดียวตลอดทั้งระบบ
+// ใช้ตารางนี้เท่านั้น
 const TABLE_NAME = "lopburi_places";
 // =====================================
 // ELEMENTS
@@ -213,7 +216,7 @@ const errorMessage = document.getElementById("error-message");
 const errorDetail = document.getElementById("error-detail");
 const refreshButton = document.getElementById("refresh-button");
 // =====================================
-// ERROR DISPLAY
+// ERROR HANDLING
 // =====================================
 function showError(message, detail = "") {
   errorPanel.style.display = "block";
@@ -228,7 +231,7 @@ function hideError() {
   errorDetail.textContent = "";
 }
 // =====================================
-// HTML ESCAPE
+// HTML SECURITY
 // =====================================
 function escapeHTML(value) {
   if (value === null || value === undefined || value === "") {
@@ -242,13 +245,13 @@ function escapeHTML(value) {
     .replace(/'/g, "&#039;");
 }
 // =====================================
-// FETCH SUPABASE DATA
+// FETCH DATA
 // =====================================
 async function fetchData() {
-  const endpoint =
-    `${SUPABASE_URL}/rest/v1/${TABLE_NAME}` +
+  const url =
+    `${SUPABASE_REST_URL}${TABLE_NAME}` +
     "?select=id,name,category,district,opening_hours&order=id.asc";
-  const response = await fetch(endpoint, {
+  const response = await fetch(url, {
     method: "GET",
     headers: {
       "apikey": SUPABASE_KEY,
@@ -259,17 +262,13 @@ async function fetchData() {
   const responseText = await response.text();
   if (!response.ok) {
     const error = new Error(
-      `HTTP ${response.status} ${response.statusText}`
+      `HTTP ${response.status} (${response.statusText})`
     );
     error.status = response.status;
     error.body = responseText;
     throw error;
   }
-  try {
-    return JSON.parse(responseText);
-  } catch {
-    throw new Error("ข้อมูลที่ได้รับไม่ใช่ JSON ที่ถูกต้อง");
-  }
+  return JSON.parse(responseText);
 }
 // =====================================
 // LOAD DATA
@@ -301,13 +300,13 @@ async function loadData() {
     let suggestion = "";
     if (error.status === 401 || error.status === 403) {
       suggestion =
-        "ตรวจสอบ Publishable Key, GRANT SELECT และ RLS Policy ของตาราง";
+        "ตรวจสอบ API Key, GRANT SELECT และ RLS Policy";
     } else if (error.status === 404) {
       suggestion =
-        "ไม่พบตาราง lopburi_places กรุณาตรวจสอบชื่อ table และ schema public";
+        "ไม่พบตาราง lopburi_places กรุณาตรวจสอบชื่อ table";
     } else {
       suggestion =
-        "ตรวจสอบ URL, API Key และการเชื่อมต่ออินเทอร์เน็ต";
+        "ตรวจสอบ URL และการเชื่อมต่ออินเทอร์เน็ต";
     }
     showError(
       `ไม่สามารถดึงข้อมูลจากตาราง "${TABLE_NAME}" ได้`,
