@@ -73,6 +73,7 @@
 
     table {
       width: 100%;
+      min-width: 600px; /* ป้องกันตารางถูกบีบจนเสียทรงบนจอมือถือ */
       border-collapse: collapse;
       table-layout: fixed;
     }
@@ -141,7 +142,7 @@
   <div class="container">
     <header>
       <h1>รายการสำรวจจังหวัดลพบุรี</h1>
-      <p class="subtitle">รวมร้านอาหาร สถานที่ท่องเที่ยว แลนมาร์ค และเวลาเปิดให้บริการ</p>
+      <p class="subtitle">รวมร้านอาหาร สถานที่ท่องเที่ยว แลนด์มาร์ค และเวลาเปิดให้บริการ</p>
     </header>
 
     <!-- แผงแสดงข้อผิดพลาด -->
@@ -199,13 +200,20 @@
       const endpoint = `${SUPABASE_REST_URL}${TABLE_NAME}?select=name,category,district,opening_hours`;
 
       try {
+        // หมายเหตุ: หากใช้กุญแจรูปแบบ sb_publishable_... ให้ส่งเฉพาะ header "apikey" (ไม่ต้องส่ง Authorization Bearer)
+        const headers = {
+          "apikey": SUPABASE_ANON_KEY,
+          "Accept": "application/json"
+        };
+
+        // รองรับอัตโนมัติเผื่อมีการเปลี่ยนกลับไปใช้กุญแจแบบ JWT (eyJ...) ในอนาคต
+        if (SUPABASE_ANON_KEY.startsWith("eyJ")) {
+          headers["Authorization"] = `Bearer ${SUPABASE_ANON_KEY}`;
+        }
+
         const response = await fetch(endpoint, {
           method: "GET",
-          headers: {
-            "apikey": SUPABASE_ANON_KEY,
-            "Authorization": `Bearer ${SUPABASE_ANON_KEY}`,
-            "Content-Type": "application/json"
-          }
+          headers: headers
         });
 
         if (!response.ok) {
@@ -222,10 +230,11 @@
         const data = await response.json();
 
         if (!Array.isArray(data) || data.length === 0) {
-          tableBody.innerHTML = `<tr><td colspan="4" class="status-text">ยังไม่มีข้อมูลในตาราง</td></tr>`;
+          tableBody.innerHTML = `<tr><td colspan="4" class="status-text">ยังไม่มีข้อมูลในตาราง (หรือติดสิทธิ์ RLS Policy ใน Supabase)</td></tr>`;
           return;
         }
 
+        errorPanel.style.display = "none";
         tableBody.innerHTML = data.map((row) => `
           <tr>
             <td><strong>${escapeHTML(row.name)}</strong></td>
