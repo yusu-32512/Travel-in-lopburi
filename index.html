@@ -71,8 +71,28 @@ button:disabled {
   opacity: 0.6;
   cursor: not-allowed;
 }
-/* สไตล์ส่วนฟอร์มเพิ่มข้อมูล */
-.form-card {
+/* สไตล์แถบแท็บ */
+.tab-bar {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.tab-button {
+  background: var(--card);
+  color: var(--muted);
+  border: 1px solid var(--border);
+  padding: 9px 18px;
+  border-radius: 10px;
+  font-weight: 600;
+}
+.tab-button.active {
+  background: var(--primary);
+  color: #ffffff;
+  border-color: var(--primary);
+}
+/* สไตล์ส่วนฟอร์มเพิ่มข้อมูลและส่วนค้นหา */
+.form-card,
+.filter-card {
   background: var(--card);
   border: 1px solid var(--border);
   border-radius: 12px;
@@ -80,7 +100,8 @@ button:disabled {
   margin-bottom: 16px;
   box-shadow: 0 1px 3px rgba(0,0,0,0.05);
 }
-.form-card h2 {
+.form-card h2,
+.filter-card h2 {
   font-size: 1.05rem;
   margin-bottom: 12px;
   color: var(--text);
@@ -90,6 +111,12 @@ button:disabled {
   grid-template-columns: repeat(4, 1fr);
   gap: 12px;
   align-items: start;
+}
+.filter-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  align-items: end;
 }
 .form-group {
   display: flex;
@@ -131,17 +158,35 @@ button:disabled {
   justify-content: flex-end;
   gap: 8px;
 }
+.filter-footer {
+  margin-top: 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.search-summary {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+.search-summary.no-match {
+  color: var(--error-text);
+}
 .btn-cancel {
   background: #e2e8f0;
   color: #334155;
 }
 @media (max-width: 900px) {
-  .form-grid {
+  .form-grid,
+  .filter-grid {
     grid-template-columns: repeat(2, 1fr);
   }
 }
 @media (max-width: 600px) {
-  .form-grid {
+  .form-grid,
+  .filter-grid {
     grid-template-columns: 1fr;
   }
 }
@@ -260,8 +305,18 @@ tr:hover td {
     </div>
   </header>
 
-  <!-- ฟอร์มเพิ่ม/แก้ไขข้อมูลการสำรวจจังหวัดลพบุรี -->
-  <section class="form-card" aria-label="เพิ่มหรือแก้ไขข้อมูลสถานที่">
+  <!-- แถบเมนูแท็บ -->
+  <nav class="tab-bar" role="tablist" aria-label="เมนูการทำงาน">
+    <button id="tab-form" class="tab-button active" type="button" role="tab" aria-selected="true">
+      เพิ่ม / แก้ไขข้อมูล
+    </button>
+    <button id="tab-search" class="tab-button" type="button" role="tab" aria-selected="false">
+      ค้นหาข้อมูล
+    </button>
+  </nav>
+
+  <!-- แท็บที่ 1: ฟอร์มเพิ่ม/แก้ไขข้อมูลการสำรวจจังหวัดลพบุรี -->
+  <section id="panel-form" class="form-card" role="tabpanel" aria-labelledby="tab-form">
     <h2 id="form-title">เพิ่มข้อมูลสถานที่สำรวจ (จังหวัดลพบุรี)</h2>
     <form id="place-form" novalidate>
       <div class="form-grid">
@@ -288,6 +343,33 @@ tr:hover td {
         <button id="submit-button" type="submit">บันทึกข้อมูล</button>
       </div>
     </form>
+  </section>
+
+  <!-- แท็บที่ 2: ค้นหาข้อมูลจากฐานข้อมูล -->
+  <section id="panel-search" class="filter-card" role="tabpanel" aria-labelledby="tab-search" style="display: none;">
+    <h2>ค้นหาข้อมูลสำรวจ (กรองจากฐานข้อมูล)</h2>
+    <div class="filter-grid">
+      <div class="form-group">
+        <label for="filter-place">สถานที่</label>
+        <input type="text" id="filter-place" placeholder="ค้นหาชื่อสถานที่ (เว้นว่างเพื่อข้าม)">
+      </div>
+      <div class="form-group">
+        <label for="filter-province">จังหวัด</label>
+        <input type="text" id="filter-province" placeholder="ค้นหาจังหวัด / เขตหรืออำเภอ (เว้นว่างเพื่อข้าม)">
+      </div>
+      <div class="form-group">
+        <label for="filter-date-from">ตั้งแต่วันที่ (created_at)</label>
+        <input type="date" id="filter-date-from">
+      </div>
+      <div class="form-group">
+        <label for="filter-date-to">ถึงวันที่ (created_at)</label>
+        <input type="date" id="filter-date-to">
+      </div>
+    </div>
+    <div class="filter-footer">
+      <div id="search-summary" class="search-summary"></div>
+      <button id="clear-filter-button" class="btn-cancel" type="button">ล้างตัวกรอง</button>
+    </div>
   </section>
 
   <div id="error-panel" role="alert">
@@ -335,67 +417,3 @@ const tableBody = document.getElementById("table-body");
 const rowCount = document.getElementById("row-count");
 const errorPanel = document.getElementById("error-panel");
 const errorMessage = document.getElementById("error-message");
-const errorDetail = document.getElementById("error-detail");
-const refreshButton = document.getElementById("refresh-button");
-
-// Elements สำหรับฟอร์ม
-const placeForm = document.getElementById("place-form");
-const formTitle = document.getElementById("form-title");
-const inputName = document.getElementById("input-name");
-const inputCategory = document.getElementById("input-category");
-const inputDistrict = document.getElementById("input-district");
-const inputOpeningHours = document.getElementById("input-opening-hours");
-const openingHoursError = document.getElementById("opening-hours-error");
-const cancelEditButton = document.getElementById("cancel-edit-button");
-const submitButton = document.getElementById("submit-button");
-
-// เก็บ id แถวที่กำลังแก้ไข (null = เพิ่มข้อมูลใหม่)
-let editingId = null;
-// =====================================
-// ERROR HANDLING
-// =====================================
-function showError(message, detail = "") {
-  errorPanel.style.display = "block";
-  errorMessage.textContent = message;
-  errorDetail.textContent = detail;
-  errorDetail.style.display = detail ? "block" : "none";
-  rowCount.textContent = "โหลดไม่สำเร็จ";
-}
-function hideError() {
-  errorPanel.style.display = "none";
-  errorMessage.textContent = "";
-  errorDetail.textContent = "";
-}
-// =====================================
-// HTML SECURITY
-// =====================================
-function escapeHTML(value) {
-  if (value === null || value === undefined || value === "") {
-    return "-";
-  }
-  return String(value)
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#039;");
-}
-// =====================================
-// FORM VALIDATION, INSERT, UPDATE & DELETE
-// =====================================
-function validateOpeningHours() {
-  const val = inputOpeningHours.value;
-  if (val.length === 0) {
-    openingHoursError.textContent = "กรุณากรอกเวลาเปิด-ปิด ห้ามเว้นว่าง";
-    openingHoursError.style.display = "block";
-    inputOpeningHours.classList.add("input-invalid");
-    return false;
-  }
-  if (/\s/.test(val)) {
-    openingHoursError.textContent = "ห้ามมีช่องว่างในเวลาเปิด-ปิดเด็ดขาด (เช่น ใช้ 08:30-16:30)";
-    openingHoursError.style.display = "block";
-    inputOpeningHours.classList.add("input-invalid");
-    return false;
-  }
-  openingHoursError.textContent = "";
-  openingHoursError.style.di
