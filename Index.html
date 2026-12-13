@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>สำรวจจังหวัดลพบุรี</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
+      background-color: #f4f6f9;
+      color: #1f2937;
+      padding: 20px;
+      line-height: 1.5;
+    }
+
+    .container {
+      max-width: 960px;
+      margin: 0 auto;
+      background: #ffffff;
+      border-radius: 12px;
+      padding: 20px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+    }
+
+    header {
+      margin-bottom: 16px;
+      border-bottom: 2px solid #e5e7eb;
+      padding-bottom: 12px;
+    }
+
+    h1 {
+      font-size: 1.5rem;
+      color: #111827;
+    }
+
+    .subtitle {
+      font-size: 0.9rem;
+      color: #6b7280;
+    }
+
+    /* แผงแสดง Error บนหน้าจอ */
+    #error-panel {
+      display: none;
+      background-color: #fef2f2;
+      border: 1px solid #f87171;
+      color: #991b1b;
+      padding: 14px 16px;
+      border-radius: 8px;
+      margin-bottom: 16px;
+      font-size: 0.95rem;
+      word-break: break-word;
+    }
+
+    #error-panel strong {
+      display: block;
+      margin-bottom: 4px;
+    }
+
+    /* กล่องหุ้มตารางกันล้นจอ iPad และมือถือ */
+    .table-wrapper {
+      width: 100%;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      border: 1px solid #e5e7eb;
+      border-radius: 8px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+    }
+
+    th, td {
+      padding: 12px 14px;
+      text-align: left;
+      border-bottom: 1px solid #e5e7eb;
+      word-wrap: break-word;
+      overflow-wrap: break-word;
+      font-size: 0.95rem;
+    }
+
+    th {
+      background-color: #2563eb;
+      color: #ffffff;
+      font-weight: 600;
+    }
+
+    /* กำหนดสัดส่วนความกว้างคอลัมน์ให้พอดีจอ iPad */
+    th:nth-child(1), td:nth-child(1) { width: 32%; } /* name */
+    th:nth-child(2), td:nth-child(2) { width: 20%; } /* category */
+    th:nth-child(3), td:nth-child(3) { width: 23%; } /* district */
+    th:nth-child(4), td:nth-child(4) { width: 25%; } /* opening_hours */
+
+    tbody tr:nth-child(even) {
+      background-color: #f9fafb;
+    }
+
+    tbody tr:hover {
+      background-color: #eff6ff;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      background-color: #dbeafe;
+      color: #1e40af;
+    }
+
+    .status-text {
+      text-align: center;
+      padding: 24px;
+      color: #6b7280;
+    }
+
+    /* ปรับขนาดตัวอักษรและระยะขอบบนจอแท็บเล็ต/iPad */
+    @media (max-width: 820px) {
+      body {
+        padding: 12px;
+      }
+      .container {
+        padding: 14px;
+      }
+      th, td {
+        padding: 10px 8px;
+        font-size: 0.88rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>รายการสำรวจจังหวัดลพบุรี</h1>
+      <p class="subtitle">รวมร้านอาหาร สถานที่ท่องเที่ยว แลนมาร์ค และเวลาเปิดให้บริการ</p>
+    </header>
+
+    <!-- แผงแสดงข้อผิดพลาด -->
+    <div id="error-panel" role="alert">
+      <strong>เกิดข้อผิดพลาดในการดึงข้อมูล:</strong>
+      <span id="error-message"></span>
+    </div>
+
+    <!-- ตารางแสดงข้อมูล -->
+    <div class="table-wrapper">
+      <table>
+        <thead>
+          <tr>
+            <th>ชื่อสถานที่ (name)</th>
+            <th>หมวดหมู่ (category)</th>
+            <th>อำเภอ (district)</th>
+            <th>เวลาเปิด-ปิด (opening_hours)</th>
+          </tr>
+        </thead>
+        <tbody id="table-body">
+          <tr>
+            <td colspan="4" class="status-text">กำลังโหลดข้อมูล...</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    const SUPABASE_REST_URL = "https://yilwrtfxdwqsbhrruqey.supabase.co/rest/v1/";
+    const SUPABASE_ANON_KEY = "sb_publishable_sq6AubLrtUwzol08lumUnQ_T6V4OBc1";
+    const TABLE_NAME = "lopburi_places"; // หากตั้งชื่อตารางใน Supabase ต่างจากนี้ ให้แก้ชื่อตรงนี้
+
+    const tableBody = document.getElementById("table-body");
+    const errorPanel = document.getElementById("error-panel");
+    const errorMessage = document.getElementById("error-message");
+
+    function showError(message) {
+      errorMessage.textContent = message;
+      errorPanel.style.display = "block";
+      tableBody.innerHTML = `<tr><td colspan="4" class="status-text">ไม่สามารถแสดงข้อมูลได้</td></tr>`;
+    }
+
+    function escapeHTML(str) {
+      if (str === null || str === undefined) return "-";
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+    }
+
+    async function loadPlaces() {
+      const endpoint = `${SUPABASE_REST_URL}${TABLE_NAME}?select=name,category,district,opening_hours`;
+
+      try {
+        const response = await fetch(endpoint, {
+          method: "GET",
+          headers: {
+            "apikey": SUPABASE_ANON_KEY,
+            "Authorization": `Bearer ${SUPABASE_ANON_KEY}`,
+            "Content-Type": "application/json"
+          }
+        });
+
+        if (!response.ok) {
+          let detail = "";
+          try {
+            const errJson = await response.json();
+            detail = errJson.message || errJson.hint || JSON.stringify(errJson);
+          } catch (_) {
+            detail = await response.text();
+          }
+          throw new Error(`HTTP ${response.status} (${response.statusText}) - ${detail}`);
+        }
+
+        const data = await response.json();
+
+        if (!Array.isArray(data) || data.length === 0) {
+          tableBody.innerHTML = `<tr><td colspan="4" class="status-text">ยังไม่มีข้อมูลในตาราง</td></tr>`;
+          return;
+        }
+
+        tableBody.innerHTML = data.map((row) => `
+          <tr>
+            <td><strong>${escapeHTML(row.name)}</strong></td>
+            <td><span class="badge">${escapeHTML(row.category)}</span></td>
+            <td>${escapeHTML(row.district)}</td>
+            <td>${escapeHTML(row.opening_hours)}</td>
+          </tr>
+        `).join("");
+
+      } catch (err) {
+        showError(err.message || "ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้");
+      }
+    }
+
+    loadPlaces();
+  </script>
+</body>
+</html>
